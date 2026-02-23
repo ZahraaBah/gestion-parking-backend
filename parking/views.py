@@ -18,9 +18,22 @@ class UserViewSet(viewsets.ModelViewSet):
             return [permissions.AllowAny()]
         return [permissions.IsAuthenticated()]
 
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == 'admin':
+            return User.objects.all()
+        return User.objects.filter(id=user.id)
+
+    def list(self, request, *args, **kwargs):
+        if request.user.role not in ['admin']:
+            return Response(
+                {"detail": "Vous n'avez pas la permission de voir la liste des utilisateurs."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return super().list(request, *args, **kwargs)
+
     def check_permissions(self, request):
         super().check_permissions(request)
-        # For non-list/retrieve actions, enforce admin role if it's not the user themselves (me)
         if self.action not in ['list', 'retrieve', 'me', 'register']:
             if request.user.role != 'admin':
                 self.permission_denied(request, message="Seul l'administrateur peut modifier les utilisateurs.")
